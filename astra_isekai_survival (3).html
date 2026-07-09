@@ -1,0 +1,1405 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Astra: Isekai Survival - Dungeon Level 1</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;600;700&display=swap');
+
+        :root {
+            --bg-dark: #0a0e17;
+            --panel-bg: rgba(15, 23, 42, 0.85);
+            --primary: #3b82f6;
+            --accent: #0ea5e9;
+            --hp: #ef4444;
+            --mana: #3b82f6;
+            --exp: #eab308;
+            --text-main: #f8fafc;
+            --text-dim: #94a3b8;
+            --border: #1e293b;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            font-family: 'Rajdhani', sans-serif;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        #game-container {
+            position: relative;
+            width: 1024px;
+            height: 576px;
+            background: #000;
+            box-shadow: 0 0 20px rgba(0,0,0,0.8);
+            border: 2px solid var(--border);
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            image-rendering: pixelated;
+        }
+
+        /* ========== MOBILE RESPONSIVE ========== */
+        @media (max-width: 1080px) {
+            body { touch-action: none; }
+            #game-container {
+                width: 100vw;
+                height: 100vh;
+                border: none;
+                box-shadow: none;
+            }
+        }
+
+        /* ===== ROTATE PROMPT (portrait mode) ===== */
+        #rotate-prompt {
+            display: none;
+            position: fixed; inset: 0; z-index: 9999;
+            background: #0a0e17;
+            flex-direction: column;
+            justify-content: center; align-items: center; gap: 20px;
+            color: #f8fafc; font-family: 'Rajdhani', sans-serif;
+        }
+        #rotate-prompt .rotate-icon { font-size: 64px; animation: rotateAnim 1.5s ease-in-out infinite; }
+        @keyframes rotateAnim {
+            0%,100% { transform: rotate(0deg); }
+            50% { transform: rotate(90deg); }
+        }
+        #rotate-prompt p { font-size: 20px; font-weight: 600; color: #94a3b8; }
+        @media (orientation: portrait) {
+            #rotate-prompt { display: flex; }
+        }
+        @media (orientation: landscape) {
+            #rotate-prompt { display: none; }
+        }
+
+        /* ===== ANALOG STICKS ===== */
+        #mobile-controls {
+            position: absolute; inset: 0;
+            pointer-events: none;
+            display: none;
+        }
+        /* Tampilkan hanya di touch device (ditentukan JS) */
+        #mobile-controls.active { display: block; }
+
+        .analog-zone {
+            position: absolute;
+            width: 140px; height: 140px;
+            pointer-events: auto;
+            bottom: 18px;
+        }
+        #left-zone  { left: 18px; }
+        #right-zone { right: 18px; }
+
+        .analog-base {
+            position: absolute; inset: 0;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.06);
+            border: 2px solid rgba(255,255,255,0.15);
+            backdrop-filter: blur(2px);
+        }
+        .analog-knob {
+            position: absolute;
+            width: 52px; height: 52px;
+            border-radius: 50%;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(255,255,255,0.22);
+            border: 2px solid rgba(255,255,255,0.45);
+            box-shadow: 0 0 10px rgba(59,130,246,0.4);
+            transition: background 0.1s;
+            pointer-events: none;
+        }
+        #right-zone .analog-knob {
+            background: rgba(239,68,68,0.25);
+            border-color: rgba(239,68,68,0.6);
+            box-shadow: 0 0 10px rgba(239,68,68,0.4);
+        }
+        #right-zone.shooting .analog-knob {
+            background: rgba(239,68,68,0.55);
+            box-shadow: 0 0 18px rgba(239,68,68,0.8);
+        }
+
+        /* ===== SKILL BUTTONS ===== */
+        #skill-buttons {
+            position: absolute;
+            bottom: 18px; right: 175px;
+            display: none; flex-direction: column;
+            gap: 7px; pointer-events: auto;
+        }
+        #skill-buttons.active { display: flex; }
+        .m-skill-btn {
+            width: 48px; height: 48px;
+            border-radius: 10px;
+            background: rgba(15,23,42,0.75);
+            border: 2px solid rgba(59,130,246,0.5);
+            color: #fff; font-family: 'Rajdhani', sans-serif;
+            font-size: 9px; font-weight: 700;
+            display: flex; flex-direction: column;
+            justify-content: center; align-items: center;
+            gap: 2px; cursor: pointer;
+            box-shadow: 0 0 6px rgba(0,0,0,0.5);
+            position: relative; overflow: hidden;
+            pointer-events: auto;
+        }
+        .m-skill-btn.active-skill {
+            border-color: var(--accent);
+            box-shadow: 0 0 12px var(--accent);
+        }
+        .m-skill-btn .sk-icon { font-size: 18px; line-height: 1; }
+        .m-skill-btn .sk-cd {
+            position: absolute; inset: 0; border-radius: 8px;
+            background: rgba(0,0,0,0.65);
+            display: flex; justify-content: center; align-items: center;
+            font-size: 14px; font-weight: bold; display: none;
+        }
+
+        /* ===== MENU BUTTON ===== */
+        #m-menu-btn {
+            position: absolute; top: 12px; right: 12px;
+            width: 42px; height: 42px; border-radius: 8px;
+            background: rgba(15,23,42,0.75);
+            border: 1px solid rgba(30,41,59,0.7);
+            color: #94a3b8; font-size: 20px;
+            display: none; justify-content: center; align-items: center;
+            cursor: pointer; pointer-events: auto;
+            z-index: 50;
+        }
+        #m-menu-btn.active { display: flex; }
+
+        /* ===== HIDE DESKTOP ELEMENTS ON MOBILE ===== */
+        body.is-mobile #menu-hint  { display: none !important; }
+        body.is-mobile #hotbar     { display: none !important; }
+
+        /* Main menu fit landscape */
+        @media (max-width: 1080px) {
+            #main-menu {
+                width: 92vw !important;
+                height: 80vh !important;
+                max-height: 500px;
+            }
+        }
+
+        /* --- UI OVERLAYS --- */
+        .overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+        .interactive { pointer-events: none; } 
+        .interactive > div { pointer-events: auto; } 
+        
+        #toast, #menu-hint, #player-hud, #astra-panel { pointer-events: none !important; }
+
+        #player-hud {
+            position: absolute; top: 20px; left: 20px;
+            background: rgba(15, 23, 42, 0.2); padding: 10px; border-radius: 8px;
+            border: 1px solid rgba(30, 41, 59, 0.4); 
+            text-shadow: 1px 1px 2px #000, -1px -1px 2px #000;
+        }
+        .bar-container { width: 150px; height: 8px; background: rgba(0,0,0,0.6); margin-top: 4px; border-radius: 4px; overflow: hidden; border: 1px solid #222; }
+        .bar { height: 100%; transition: width 0.2s; }
+        #hp-bar { background: var(--hp); width: 100%; }
+        #mana-bar { background: var(--mana); width: 100%; }
+        #exp-bar { background: var(--exp); width: 0%; height: 4px;}
+        .stat-text { font-size: 12px; font-weight: 700; display: flex; justify-content: space-between; }
+
+        #astra-panel {
+            position: absolute; bottom: 20px; right: 20px; width: 240px;
+            background: rgba(10, 20, 40, 0.3); padding: 10px; border-radius: 8px;
+            border: 1px solid rgba(14, 165, 233, 0.3); 
+            display: flex; flex-direction: column; gap: 6px;
+            text-shadow: 1px 1px 2px #000;
+        }
+        .astra-header { color: var(--accent); font-weight: bold; font-size: 13px; border-bottom: 1px solid rgba(30, 41, 59, 0.5); padding-bottom: 4px; display:flex; justify-content: space-between;}
+        #astra-chat { font-size: 11px; color: #bae6fd; min-height: 28px; font-style: italic; }
+        #astra-analysis { font-size: 11px; background: rgba(0,0,0,0.5); padding: 8px; border-radius: 6px; display: none; line-height: 1.4; }
+        .weakness { color: #fca5a5; } .resist { color: #bef264; }
+
+        #hotbar {
+            position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+            display: flex; gap: 10px;
+        }
+        .skill-slot {
+            width: 50px; height: 50px; background: var(--panel-bg); border: 2px solid var(--border);
+            border-radius: 8px; display: flex; justify-content: center; align-items: center;
+            font-weight: bold; position: relative; color: white; cursor: pointer;
+        }
+        .skill-slot.active { border-color: var(--accent); box-shadow: 0 0 10px var(--accent); }
+        .key-bind { position: absolute; top: 2px; left: 4px; font-size: 10px; color: var(--text-dim); }
+
+        #main-menu {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            width: 800px; height: 500px; background: rgba(15, 23, 42, 0.95);
+            border: 2px solid var(--border); border-radius: 12px; display: none;
+            flex-direction: column; z-index: 100; backdrop-filter: blur(10px);
+        }
+        .menu-header { display: flex; border-bottom: 1px solid var(--border); }
+        .menu-tab { padding: 15px 25px; cursor: pointer; font-weight: bold; color: var(--text-dim); transition: 0.2s; }
+        .menu-tab:hover { color: var(--text-main); background: rgba(255,255,255,0.05); }
+        .menu-tab.active { color: var(--accent); border-bottom: 2px solid var(--accent); }
+        .close-btn { margin-left: auto; padding: 15px; cursor: pointer; color: red; font-weight: bold;}
+        .menu-content { flex: 1; padding: 20px; overflow-y: auto; display: none; }
+        .menu-content.active { display: block; }
+        
+        .btn { background: var(--primary); color: white; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-family: inherit; font-weight: bold; }
+        .btn:hover { background: var(--accent); }
+        .btn:disabled { background: #333; color: #666; cursor: not-allowed; }
+        
+        .btn-small { background: var(--primary); color: white; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-family: inherit; font-size: 11px; font-weight: bold; transition: 0.2s; }
+        .btn-small:hover { filter: brightness(1.2); }
+
+        #custom-modal {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            width: 400px; background: rgba(15, 23, 42, 0.95); border: 2px solid var(--accent);
+            border-radius: 12px; display: none; flex-direction: column; align-items: center;
+            padding: 30px; z-index: 200; backdrop-filter: blur(10px); text-align: center;
+        }
+        #custom-modal h2 { color: var(--accent); margin-bottom: 15px; font-size: 28px; }
+        #custom-modal p { color: var(--text-dim); margin-bottom: 25px; font-size: 16px; }
+
+        #toast { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.8); color: #4ade80; padding: 10px 20px; border-radius: 20px; display: none; border: 1px solid #4ade80;}
+        #menu-hint { position: absolute; top: 20px; right: 20px; font-size: 14px; color: var(--text-dim); background: var(--panel-bg); padding: 5px 10px; border-radius: 5px;}
+        
+        .skill-card { background: rgba(0,0,0,0.3); border: 1px solid #333; padding: 10px; margin-bottom: 10px; border-radius: 6px; display: flex; justify-content: space-between; align-items: center; }
+        .synth-container { display: flex; gap: 20px; align-items: center; justify-content: center; margin-top: 20px;}
+        .synth-box { width: 200px; height: 100px; border: 2px dashed #555; display: flex; justify-content: center; align-items: center; flex-direction: column; cursor: pointer; background: rgba(0,0,0,0.2);}
+        
+        .cd-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            border-radius: 6px; display: none; justify-content: center;
+            align-items: center; font-size: 18px; font-weight: bold; color: #fff;
+            text-shadow: 1px 1px 3px #000, -1px -1px 3px #000; pointer-events: none;
+            z-index: 5;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <canvas id="gameCanvas" width="1024" height="576"></canvas>
+    <div class="overlay interactive">
+        <div id="player-hud">
+            <div class="stat-text"><span>HP</span> <span id="hp-text">100/100</span></div>
+            <div class="bar-container"><div id="hp-bar" class="bar"></div></div>
+            <div class="stat-text" style="margin-top:5px;"><span>MP</span> <span id="mana-text">50/50</span></div>
+            <div class="bar-container"><div id="mana-bar" class="bar"></div></div>
+            <div class="stat-text" style="margin-top:5px; color: var(--exp);">
+                <span>Lv. <span id="level-text">1</span></span>
+                <span id="gold-text">🪙 0</span>
+            </div>
+            <div class="bar-container" style="height: 4px;"><div id="exp-bar" class="bar"></div></div>
+        </div>
+
+        <div id="menu-hint">Tekan [ESC] / [I] untuk Menu</div>
+        <div id="hotbar"></div>
+
+        <div id="astra-panel">
+            <div class="astra-header">
+                <span>✦ ASTRA AI</span>
+                <span style="font-size: 12px; color: var(--text-dim);">Lv. <span id="astra-level">1</span></span>
+            </div>
+            <div id="astra-chat">"Memulai inisialisasi... Selamat datang di Dunia baru, Master."</div>
+            <div id="astra-analysis"></div>
+        </div>
+        <div id="toast">Notifikasi!</div>
+
+        <div id="custom-modal">
+            <h2 id="modal-title">DUNGEON CLEARED</h2>
+            <p id="modal-desc">Anda telah berhasil menemukan portal keluar. Selamat!</p>
+            <button class="btn" onclick="closeModal()">Lanjutkan</button>
+        </div>
+
+        <!-- Menu Utama -->
+        <div id="main-menu">
+            <div class="menu-header">
+                <div class="menu-tab active" onclick="switchMenu('tab-skills')">Skills & Evolusi</div>
+                <div class="menu-tab" onclick="switchMenu('tab-synthesis')">Sintesis Skill</div>
+                <div class="menu-tab" onclick="switchMenu('tab-inventory')">Inventori & Equip</div>
+                <div class="close-btn" onclick="toggleMenu()">X</div>
+            </div>
+            <div id="tab-skills" class="menu-content active">
+                <div id="skill-list-container" style="margin-top: 5px; height: 380px; overflow-y: auto;"></div>
+            </div>
+            <div id="tab-synthesis" class="menu-content">
+                <p style="color:var(--text-dim); font-size:14px; margin-bottom: 20px;">Gabungkan dua skill maksimal untuk menciptakan varian baru.</p>
+                <div class="synth-container">
+                    <div class="synth-box" id="synth-slot-1" onclick="selectSynthSlot(1)">Pilih Skill 1</div>
+                    <div style="font-size: 24px; font-weight:bold;">+</div>
+                    <div class="synth-box" id="synth-slot-2" onclick="selectSynthSlot(2)">Pilih Skill 2</div>
+                </div>
+                <div style="text-align: center; margin-top: 30px;">
+                    <button class="btn" id="btn-synthesize" onclick="executeSynthesis()" disabled>Lakukan Sintesis</button>
+                    <div id="synth-result-text" style="margin-top: 15px; color: var(--accent);"></div>
+                </div>
+                <div id="synth-selector" style="display:none; margin-top:20px; background: rgba(0,0,0,0.5); padding: 10px; border-radius:8px;">
+                    <h4>Pilih Skill untuk Slot <span id="current-synth-slot"></span></h4>
+                    <div id="synth-skill-list" style="display:flex; flex-wrap:wrap; gap:10px; margin-top:10px;"></div>
+                </div>
+            </div>
+            <div id="tab-inventory" class="menu-content">
+                <div style="display: flex; gap: 15px; margin-top: 10px;">
+                    <div style="flex: 1; background:rgba(0,0,0,0.3); padding: 10px; border-radius: 8px;">
+                        <h4>Material & Quest</h4>
+                        <ul id="inventory-materials" style="list-style:none; margin-top:10px; color:var(--text-dim); font-size:14px;"></ul>
+                    </div>
+                    <div style="flex: 1.2; background:rgba(0,0,0,0.3); padding: 10px; border-radius: 8px;">
+                        <h4>Consumables</h4>
+                        <ul id="inventory-consumables" style="list-style:none; margin-top:10px; color:var(--text-dim); font-size:14px;"></ul>
+                    </div>
+                    <div style="flex: 1.2; background:rgba(0,0,0,0.3); padding: 10px; border-radius: 8px;">
+                        <h4>Equipment Status</h4>
+                        <div id="inventory-equipment" style="margin-top:10px; margin-bottom:15px; color:var(--text-dim); font-size:14px; background:rgba(0,0,0,0.2); padding:8px; border-radius:4px; border:1px solid #333;"></div>
+                        <h4>Item Equip</h4>
+                        <ul id="inventory-equip-items" style="list-style:none; margin-top:10px; color:var(--text-dim); font-size:14px;"></ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- ROTATE PROMPT (tampil saat portrait) -->
+    <div id="rotate-prompt">
+        <div class="rotate-icon">📱</div>
+        <p>Putar perangkat ke Landscape</p>
+    </div>
+
+    <!-- MOBILE CONTROLS (analog, skill, menu) -->
+    <div id="mobile-controls">
+        <!-- Left Analog — Gerak -->
+        <div class="analog-zone" id="left-zone">
+            <div class="analog-base"></div>
+            <div class="analog-knob" id="left-knob"></div>
+        </div>
+
+        <!-- Right Analog — Arah bidik + tembak -->
+        <div class="analog-zone" id="right-zone">
+            <div class="analog-base"></div>
+            <div class="analog-knob" id="right-knob"></div>
+        </div>
+
+        <!-- Skill Buttons (1-5) di antara right analog dan tepi -->
+        <div id="skill-buttons"></div>
+
+        <!-- Tombol Menu -->
+        <button id="m-menu-btn" onclick="toggleMenu()">☰</button>
+    </div>
+</div>
+
+<script>
+/* ==========================================================================
+   INISIALISASI GAMBAR SPRITE
+   ========================================================================== */
+// --- Sprite Slime: 1 animasi gerak/lompat per warna (8 frame masing-masing) ---
+const slimeGreenImg = new Image();
+slimeGreenImg.src = 'slime_green.png';
+const slimeRedImg = new Image();
+slimeRedImg.src = 'slime_red.png';
+const slimeBlueImg = new Image();
+slimeBlueImg.src = 'slime_blue.png';
+
+// --- Animasi menembak slime (opsional). Jika file belum ada, otomatis fallback ke sprite gerak. ---
+const slimeGreenShootImg = new Image();
+slimeGreenShootImg.src = 'slime_green_shoot.png';
+const slimeRedShootImg = new Image();
+slimeRedShootImg.src = 'slime_red_shoot.png';
+const slimeBlueShootImg = new Image();
+slimeBlueShootImg.src = 'slime_blue_shoot.png';
+// Helper: cek apakah gambar berhasil dimuat (file ada & valid)
+function imgLoadedOk(img) { return img.complete && img.naturalWidth > 0; }
+
+// --- Sprite Goblin: 2 animasi terpisah (lari & memukul), masing-masing 8 frame ---
+const goblinRunImg = new Image();
+goblinRunImg.src = 'goblin_run.png';
+const goblinAttackImg = new Image();
+goblinAttackImg.src = 'goblin_attack.png';
+
+/* ==========================================================================
+   DATA & KONFIGURASI GAME 
+   ========================================================================== */
+const TILE_SIZE = 64;
+
+const mapGrid = [
+    [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+    [1,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,1],
+    [1,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,1],
+    [1,0,0,1,0,0,0,0,0,1,1,1,0,0,1,0,0,0,1,1,1,0,0,1],
+    [1,0,0,1,0,0,0,0,0,1,0,0,0,0,1,0,0,0,1,0,0,0,0,1],
+    [1,0,0,1,1,1,1,0,0,1,0,0,1,1,1,0,0,0,0,0,0,1,0,1],
+    [1,0,0,0,0,0,0,0,0,1,0,0,0,0,1,0,0,1,1,1,1,1,0,1],
+    [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+    [1,1,1,1,1,0,0,1,1,1,1,1,1,0,0,1,1,1,1,1,1,0,0,1],
+    [1,0,0,0,0,0,0,0,0,0,0,0,1,0,0,1,0,0,0,0,0,0,0,1],
+    [1,0,0,0,0,0,0,0,0,0,0,0,1,0,0,1,0,0,0,0,0,0,0,1],
+    [1,0,0,1,1,1,1,1,0,0,1,0,0,0,0,0,0,0,1,1,1,0,0,1],
+    [1,0,0,0,0,0,1,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,0,1],
+    [1,0,0,0,0,0,1,0,0,0,1,1,1,1,0,0,1,0,1,0,0,0,0,1],
+    [1,0,0,1,0,0,1,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,2,1],
+    [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+];
+const mapHeight = mapGrid.length;
+const mapWidth = mapGrid[0].length;
+
+const GAME_DATA = {
+    skills: {
+        "stone_throw": { id: "stone_throw", name: "Stone Throw", type: "physical", rank: "Common", desc: "Lemparan batu (Tanpa MP).", cost: 0, evolvePlayerLvlReq: 5, baseDmg: 5, cd: 400, speed: 6, color: "#888", evolveTo: "magic_bullet" },
+        "minor_fireball": { id: "minor_fireball", name: "Minor Fireball", type: "fire", rank: "Common", desc: "Api kecil yang membakar.", maxLvl: 5, baseDmg: 12, cd: 800, speed: 5, color: "#f97316", evolveTo: "fireball" },
+        "wind_gust": { id: "wind_gust", name: "Wind Gust", type: "wind", rank: "Common", desc: "Hembusan angin cepat.", maxLvl: 5, baseDmg: 7, cd: 300, speed: 8, color: "#a5f3fc", evolveTo: "wind_blade" },
+        "water_bullet": { id: "water_bullet", name: "Water Bullet", type: "water", rank: "Common", desc: "Tembakan air bertekanan.", maxLvl: 5, baseDmg: 10, cd: 600, speed: 7, color: "#3b82f6", evolveTo: "water_cannon" },
+        
+        "magic_bullet": { id: "magic_bullet", name: "Magic Bullet", type: "magic", rank: "Rare", desc: "Peluru sihir terkonsentrasi.", maxLvl: 10, baseDmg: 15, cd: 350, speed: 9, color: "#c084fc" },
+        "fireball": { id: "fireball", name: "Fireball", type: "fire", rank: "Rare", desc: "Bola api besar dengan area damage.", maxLvl: 10, baseDmg: 25, cd: 1000, speed: 6, color: "#ef4444", radius: 15 },
+        "wind_blade": { id: "wind_blade", name: "Wind Blade", type: "wind", rank: "Rare", desc: "Bilah angin menembus musuh.", maxLvl: 10, baseDmg: 18, cd: 400, speed: 10, color: "#2dd4bf", pierce: true },
+        "water_cannon": { id: "water_cannon", name: "Water Cannon", type: "water", rank: "Rare", desc: "Meriam air kuat menembus musuh.", maxLvl: 10, baseDmg: 20, cd: 1000, speed: 8, color: "#2563eb", pierce: true },
+        "ice_breath": { id: "ice_breath", name: "Ice Breath", type: "ice", rank: "Rare", desc: "Hembusan es area yang memperlambat musuh.", cost: 15, maxLvl: 5, baseDmg: 8, cd: 4000, speed: 4.5, color: "#7dd3fc", pierce: true, maxDistance: 180, startRadius: 8, growthRate: 150, slowDuration: 4000, evolveTo: "absolute_zero" },
+        "absolute_zero": { id: "absolute_zero", name: "Absolute Zero", type: "ice", rank: "Epic", desc: "Tembakan es mutlak yang membekukan musuh.", maxLvl: 10, baseDmg: 30, cd: 3000, speed: 10, color: "#e0f2fe", radius: 18, pierce: true, freezeDuration: 6000 },
+        
+        "spark_bolt": { id: "spark_bolt", name: "Spark Bolt", type: "lightning", rank: "Rare", desc: "Tembakan petir. Kombinasi dengan Air untuk Electro-Charged.", cost: 10, maxLvl: 10, baseDmg: 22, cd: 600, speed: 12, color: "#fde047" },
+        "black_thunder": { id: "black_thunder", name: "Black Thunder", type: "lightning", rank: "Ultimate", desc: "Petir hitam pemusnah. Instakill semua di area.", cost: 40, maxLvl: 1, baseDmg: 999999, cd: 10000, color: "#1e1b4b", radius: 120, castRange: 350 },
+        "flame_tornado": { id: "flame_tornado", name: "Flame Tornado", type: "fire_wind", rank: "Advanced", desc: "Tornado api yang melahap musuh.", maxLvl: 10, baseDmg: 35, cd: 1500, speed: 4, color: "#f43f5e", radius: 25, pierce: true }
+    },
+    synthesis_recipes: [
+        { req: ["minor_fireball", "wind_gust"], result: "flame_tornado", astraReq: 2 }
+    ],
+    enemies: {
+        "slime_green": { id: "slime_green", name: "Green Slime", level: 1, rank: "F", hp: 25, dmg: 4, speed: 0.8, radius: 14, color: "#4ade80", weak: ["fire"], resist: ["physical"], attackType: "ranged", attackRadius: 180, attackCd: 1800, projSpeed: 4, projColor: "#86efac", drop: { exp: 10, gold: [1, 5], items: ["slime_gel"] } },
+        "slime_red": { id: "slime_red", name: "Red Slime", level: 2, rank: "E", hp: 35, dmg: 8, speed: 0.6, radius: 15, color: "#ef4444", weak: ["wind"], resist: ["fire"], attackType: "ranged", attackRadius: 200, attackCd: 2200, projSpeed: 5, projColor: "#fca5a5", drop: { exp: 15, gold: [3, 8], items: ["slime_gel"] } },
+        "slime_blue": { id: "slime_blue", name: "Blue Slime", level: 2, rank: "E", hp: 45, dmg: 5, speed: 0.5, radius: 16, color: "#3b82f6", weak: ["fire"], resist: ["water"], attackType: "ranged", attackRadius: 150, attackCd: 1500, projSpeed: 3.5, projColor: "#93c5fd", drop: { exp: 15, gold: [3, 8], items: ["slime_gel"] } },
+        "goblin": { id: "goblin", name: "Goblin Scout", level: 3, rank: "E", hp: 60, dmg: 10, speed: 1.2, radius: 18, color: "#65a30d", weak: ["wind"], resist: [], attackType: "melee", attackRadius: 35, attackCd: 1500, canFlee: true, drop: { exp: 25, gold: [5, 15], items: ["goblin_ear", "skill_fragment"] } }
+    }
+};
+
+/* ==========================================================================
+   STATE GAME & VARIABEL UTAMA
+   ========================================================================== */
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+let lastTime = 0;
+let isPaused = false;
+let dungeonCompleted = false;
+
+let camera = { x: 0, y: 0 };
+const keys = {};
+const mouse = { screenX: 0, screenY: 0, worldX: 0, worldY: 0, isDown: false };
+
+let projectiles = [];
+let enemyProjectiles = []; 
+let strikes = []; 
+let particles = [];
+let enemies = [];
+let chests = []; 
+let texts = [];
+
+let player = {
+    x: 1.5 * TILE_SIZE, y: 1.5 * TILE_SIZE,
+    radius: 16, color: "#3b82f6",
+    level: 1, exp: 0, expNeeded: 100, gold: 0,
+    stats: { hp: 100, maxHp: 100, mp: 50, maxMp: 50, str: 5, int: 5, agi: 5 },
+    inventory: { "skill_fragment": 0, "evolution_core": 0, "slime_gel": 0, "goblin_ear": 0, "potion": 0, "mana_potion": 0, "magic_ring": 0, "skill_scroll": 0, "ice_crystal": 0 },
+    equipment: { ring: null },
+    learnedSkills: {},
+    activeSkills: ["stone_throw", "spark_bolt", "wind_gust", "ice_breath", "water_bullet"],
+    selectedSkillIndex: 0,
+    kbX: 0, kbY: 0, kbTimer: 0
+};
+
+let astra = { level: 1 };
+
+function checkWallCollision(x, y, radius, isPlayer = false) {
+    let startCol = Math.floor((x - radius) / TILE_SIZE);
+    let endCol = Math.floor((x + radius) / TILE_SIZE);
+    let startRow = Math.floor((y - radius) / TILE_SIZE);
+    let endRow = Math.floor((y + radius) / TILE_SIZE);
+
+    for (let r = startRow; r <= endRow; r++) {
+        for (let c = startCol; c <= endCol; c++) {
+            if (r >= 0 && r < mapHeight && c >= 0 && c < mapWidth) {
+                if (mapGrid[r][c] === 1) { 
+                    let rectX = c * TILE_SIZE; let rectY = r * TILE_SIZE;
+                    let testX = Math.max(rectX, Math.min(x, rectX + TILE_SIZE));
+                    let testY = Math.max(rectY, Math.min(y, rectY + TILE_SIZE));
+                    let distX = x - testX; let distY = y - testY;
+                    if ((distX * distX + distY * distY) < radius * radius) return true;
+                } else if (mapGrid[r][c] === 2 && isPlayer && !dungeonCompleted) {
+                    triggerLevelComplete();
+                }
+            }
+        }
+    }
+    return false;
+}
+
+function hasLineOfSight(x1, y1, x2, y2) {
+    let dx = x2 - x1; let dy = y2 - y1; let dist = Math.hypot(dx, dy);
+    let steps = dist / 16; 
+    let stepX = dx / steps; let stepY = dy / steps;
+    let currentX = x1; let currentY = y1;
+    for(let i = 0; i < steps; i++) {
+        let col = Math.floor(currentX / TILE_SIZE); let row = Math.floor(currentY / TILE_SIZE);
+        if(row >= 0 && row < mapHeight && col >= 0 && col < mapWidth) {
+            if(mapGrid[row][col] === 1) return false;
+        }
+        currentX += stepX; currentY += stepY;
+    }
+    return true; 
+}
+
+class PlayerEntity {
+    draw() {
+        const angle = Math.atan2(mouse.worldY - player.y, mouse.worldX - player.x);
+        ctx.save(); ctx.translate(player.x, player.y); ctx.rotate(angle);
+        ctx.beginPath(); ctx.arc(0, 0, player.radius, 0, Math.PI * 2);
+        ctx.fillStyle = player.color; ctx.fill();
+        ctx.lineWidth = 2; ctx.strokeStyle = "#fff"; ctx.stroke();
+        ctx.beginPath(); ctx.arc(player.radius - 6, -6, 3, 0, Math.PI * 2);
+        ctx.arc(player.radius - 6, 6, 3, 0, Math.PI * 2);
+        ctx.fillStyle = "#fff"; ctx.fill();
+        ctx.beginPath(); ctx.moveTo(player.radius, 0); ctx.lineTo(player.radius + 15, 0);
+        ctx.lineWidth = 3; ctx.strokeStyle = "rgba(255, 255, 255, 0.8)"; ctx.stroke();
+        ctx.restore();
+    }
+    update(dt) {
+        if (player.kbTimer > 0) {
+            let moveX = player.kbX * (dt / 1000); let moveY = player.kbY * (dt / 1000);
+            if (!checkWallCollision(player.x + moveX, player.y, player.radius, true)) player.x += moveX;
+            if (!checkWallCollision(player.x, player.y + moveY, player.radius, true)) player.y += moveY;
+            player.kbTimer -= dt; return; 
+        }
+        let dx = 0, dy = 0;
+        const speed = 150 + (player.stats.agi * 2);
+        if (keys['w'] || keys['ArrowUp']) dy -= 1;
+        if (keys['s'] || keys['ArrowDown']) dy += 1;
+        if (keys['a'] || keys['ArrowLeft']) dx -= 1;
+        if (keys['d'] || keys['ArrowRight']) dx += 1;
+
+        if (dx !== 0 && dy !== 0) { const length = Math.sqrt(dx*dx + dy*dy); dx /= length; dy /= length; }
+        let moveX = dx * speed * (dt / 1000); let moveY = dy * speed * (dt / 1000);
+        if (!checkWallCollision(player.x + moveX, player.y, player.radius, true)) player.x += moveX;
+        if (!checkWallCollision(player.x, player.y + moveY, player.radius, true)) player.y += moveY;
+        player.x = Math.max(player.radius, Math.min((mapWidth * TILE_SIZE) - player.radius, player.x));
+        player.y = Math.max(player.radius, Math.min((mapHeight * TILE_SIZE) - player.radius, player.y));
+    }
+}
+
+class Chest {
+    constructor(x, y, type) {
+        this.x = x; this.y = y; this.type = type;
+        this.opened = false; this.radius = 20;
+        this.color = type === 'rare' ? '#fbbf24' : '#a1a1aa';
+    }
+    draw() {
+        ctx.save(); ctx.translate(this.x, this.y);
+        if (this.opened) {
+            ctx.fillStyle = '#3f3f46'; ctx.fillRect(-12, -8, 24, 16);
+            ctx.fillStyle = '#1e293b'; ctx.fillRect(-12, -12, 24, 4);
+        } else {
+            ctx.fillStyle = this.color; ctx.fillRect(-12, -10, 24, 20);
+            ctx.fillStyle = '#000'; ctx.fillRect(-4, -2, 8, 4); 
+            ctx.strokeStyle = this.type === 'rare' ? '#f59e0b' : '#71717a';
+            ctx.lineWidth = 2; ctx.strokeRect(-12, -10, 24, 20);
+        }
+        ctx.restore();
+    }
+    open() {
+        if (this.opened) return;
+        this.opened = true; createParticles(this.x, this.y, this.color, 30, 2, 1);
+        let g = Math.floor(Math.random() * (this.type === 'common' ? 20 : 50)) + (this.type === 'common' ? 10 : 50);
+        player.gold += g; spawnText(`+${g} G`, this.x, this.y - 10, "#eab308");
+    }
+}
+
+class Enemy {
+    constructor(type, x, y) {
+        const data = GAME_DATA.enemies[type];
+        this.id = Math.random().toString(36).substr(2, 9);
+        this.type = type; this.name = data.name;
+        this.x = x; this.y = y;
+        this.radius = data.radius; this.color = data.color;
+        this.hp = data.hp; this.maxHp = data.hp;
+        this.speed = data.speed * 60; this.damage = data.dmg;
+        this.dataRef = data; this.flashTime = 0;
+        this.spawnX = x; this.spawnY = y;
+        this.targetX = x; this.targetY = y;
+        this.state = 'IDLE';
+        this.stateTimer = Math.random() * 2000;
+        this.investigateTimer = 0; this.detectRadius = 250; 
+        this.attackType = data.attackType || 'melee';
+        this.attackRadius = data.attackRadius || (player.radius + this.radius + 5);
+        this.attackCooldown = 0; this.attackCooldownMax = data.attackCd || 1500;
+        this.fleeTargetX = 0; this.fleeTargetY = 0; this.fleeTimer = 0;
+        
+        // Status Effects Variables
+        this.freezeTimer = 0; this.slowTimer = 0;
+        this.burnTimer = 0; this.burnTick = 0; this.burnDamage = 0;
+        this.kbTimer = 0; this.kbX = 0; this.kbY = 0;
+        this.wetTimer = 0;
+
+        // --- PENGATURAN ASSET & ANIMASI ---
+        this.isGoblin = (type === "goblin");
+        this.isSlime = type.startsWith("slime_");
+
+        if (this.isGoblin) {
+            // Goblin punya 2 sprite sheet terpisah: lari & memukul (masing-masing 8 frame, 160x160 per frame)
+            this.runImg = goblinRunImg;
+            this.attackImg = goblinAttackImg;
+            this.img = this.runImg; // default tampil animasi lari
+            this.spriteWidth = 160;
+            this.spriteHeight = 160;
+            this.maxFrame = 8; // Total frame per animasi goblin
+            this.frameInterval = 90; // Animasi goblin sedikit lebih cepat
+        } else if (this.isSlime) {
+            // Slime punya animasi gerak/lompat (selalu ada) + animasi menembak (opsional, fallback ke gerak)
+            if (type === "slime_green") { this.moveImg = slimeGreenImg; this.shootImgRaw = slimeGreenShootImg; }
+            else if (type === "slime_red") { this.moveImg = slimeRedImg; this.shootImgRaw = slimeRedShootImg; }
+            else { this.moveImg = slimeBlueImg; this.shootImgRaw = slimeBlueShootImg; }
+            this.img = this.moveImg; // default tampil animasi gerak
+            this.spriteWidth = 160;
+            this.spriteHeight = 160;
+            this.maxFrame = 8; // Total frame per animasi slime
+            this.frameInterval = 110;
+        } else {
+            this.img = null;
+
+            // Sesuaikan ukuran frame gambar sprite Anda! 
+            // Contoh jika lebar gambar berisi 4 langkah adalah 256px, berarti per frame lebarnya 64px
+            this.spriteWidth = 64;  
+            this.spriteHeight = 64; 
+            this.maxFrame = 4; // Total frame dalam satu animasi jalan
+            this.frameInterval = 150; // Kecepatan ganti frame animasi (ms)
+        }
+
+        this.frameX = 0; 
+        this.frameY = 0; 
+        this.frameTimer = 0;
+        this.isAttackingAnim = false; // Flag: sedang menampilkan animasi memukul/menembak
+        this.facingLeft = false; 
+    }
+
+    changeState(newState) {
+        if (this.state === newState) return;
+        this.state = newState;
+        if (newState === 'CHASE') { spawnText("!", this.x, this.y - 20, "#ef4444", 20); if (this.attackCooldown <= 0) this.attackCooldown = 1000; }
+        else if (newState === 'INVESTIGATE') spawnText("?", this.x, this.y - 20, "#eab308", 20);
+        else if (newState === 'FLEE') { spawnText("KABUR!", this.x, this.y - 20, "#3b82f6", 16); this.findSafeSpot(); this.fleeTimer = 500; }
+    }
+
+    findSafeSpot() {
+        let bestX = this.x; let bestY = this.y; let bestScore = -Infinity; 
+        for (let angle = 0; angle < Math.PI * 2; angle += Math.PI / 8) {
+            let validDist = 0;
+            for (let step = 20; step <= 400; step += 20) {
+                let testX = this.x + Math.cos(angle) * step; let testY = this.y + Math.sin(angle) * step;
+                if (checkWallCollision(testX, testY, this.radius)) break;
+                validDist = step;
+            }
+            if (validDist > 0) {
+                let endX = this.x + Math.cos(angle) * validDist; let endY = this.y + Math.sin(angle) * validDist;
+                let distToPlayer = Math.hypot(endX - player.x, endY - player.y);
+                let score = distToPlayer + (validDist * 0.5);
+                if (score > bestScore) { bestScore = score; bestX = endX; bestY = endY; }
+            }
+        }
+        this.fleeTargetX = bestX; this.fleeTargetY = bestY;
+    }
+
+    moveTo(tx, ty, dt, speedMult = 1) {
+        const dx = tx - this.x; const dy = ty - this.y; const dist = Math.hypot(dx, dy);
+        if (this.slowTimer > 0) speedMult *= 0.5;
+        if (dist > 5) {
+            let moveX = (dx / dist) * this.speed * speedMult * (dt / 1000);
+            let moveY = (dy / dist) * this.speed * speedMult * (dt / 1000);
+            if (!checkWallCollision(this.x + moveX, this.y, this.radius)) this.x += moveX;
+            if (!checkWallCollision(this.x, this.y + moveY, this.radius)) this.y += moveY;
+        }
+        return dist;
+    }
+
+    draw() {
+        // Terapkan Filter Gambar untuk Efek Visual
+        if (this.flashTime > 0) ctx.filter = 'brightness(200%)';
+        else if (this.freezeTimer > 0) ctx.filter = 'hue-rotate(180deg) saturate(200%)';
+        else if (this.burnTimer > 0) ctx.filter = 'sepia(100%) hue-rotate(330deg) saturate(300%)';
+        else if (this.wetTimer > 0) ctx.filter = 'sepia(100%) hue-rotate(190deg) saturate(200%)';
+        else ctx.filter = 'none';
+
+        // MENGGAMBAR ASSET ANIMASI SPRITE SHEET
+        if (this.img && this.img.complete) {
+            ctx.save();
+            ctx.translate(this.x, this.y);
+
+            // Membalikkan gambar horizontal jika musuh menghadap ke kiri
+            if (this.facingLeft) {
+                ctx.scale(-1, 1);
+            }
+
+            // Skalakan ukuran render agar pas dengan hitbox (radius)
+            let drawSize = this.radius * 2.8; 
+
+            // Potong dan Render Sprite
+            ctx.drawImage(
+                this.img,
+                this.frameX * this.spriteWidth,   // Koordinat potong awal X
+                this.frameY * this.spriteHeight,  // Koordinat potong awal Y
+                this.spriteWidth,                 // Lebar area yang dipotong
+                this.spriteHeight,                // Tinggi area yang dipotong
+                -drawSize / 2,                    // Posisi gambar tujuan (tengah x)
+                -drawSize / 2,                    // Posisi gambar tujuan (tengah y)
+                drawSize,                         // Lebar render akhir
+                drawSize                          // Tinggi render akhir
+            );
+
+            ctx.restore();
+        } else {
+            // Fallback: Jika gambar error atau belum dimuat, gambar bentuk dasar lingkaran
+            ctx.beginPath(); ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+            ctx.fillStyle = this.color; ctx.fill();
+        }
+
+        ctx.filter = 'none'; // Reset filter setelah menggambar gambar karakter
+
+        // Efek visual tambahan seperti outline es di tanah
+        if (this.freezeTimer > 0) {
+            ctx.fillStyle = "rgba(125, 211, 252, 0.4)";
+            ctx.fillRect(this.x - this.radius - 5, this.y - this.radius - 5, (this.radius+5)*2, (this.radius+5)*2);
+        }
+        if (this.slowTimer > 0 && this.freezeTimer <= 0) {
+            ctx.beginPath(); ctx.arc(this.x, this.y, this.radius + 3, 0, Math.PI * 2);
+            ctx.strokeStyle = "rgba(186, 230, 253, 0.8)"; ctx.lineWidth = 2; ctx.stroke();
+        }
+
+        // Gambar HP Bar
+        const hpPercent = this.hp / this.maxHp;
+        ctx.fillStyle = "red"; ctx.fillRect(this.x - 15, this.y - this.radius - 10, 30, 4);
+        ctx.fillStyle = "#22c55e"; ctx.fillRect(this.x - 15, this.y - this.radius - 10, 30 * hpPercent, 4);
+    }
+
+    update(dt) {
+        // --- LOGIKA MENGATUR ANIMASI ---
+        if (player.x < this.x) {
+            this.facingLeft = true;
+        } else {
+            this.facingLeft = false;
+        }
+
+        if (this.state !== 'IDLE' && this.freezeTimer <= 0) {
+            this.frameTimer += dt;
+            if (this.frameTimer > this.frameInterval) {
+                this.frameX++;
+                if (this.frameX >= this.maxFrame) {
+                    this.frameX = 0; // Kembali ke frame pertama
+                }
+                this.frameTimer = 0;
+            }
+        } else {
+            this.frameX = 0; // Jika sedang diam, gunakan frame berdiri (0)
+        }
+
+        // --- KHUSUS GOBLIN: pilih sprite sheet sesuai aksi (lari vs memukul) ---
+        if (this.isGoblin) {
+            const shouldShowAttack = (this.state === 'ATTACK');
+            if (shouldShowAttack !== this.isAttackingAnim) {
+                this.isAttackingAnim = shouldShowAttack;
+                this.img = shouldShowAttack ? this.attackImg : this.runImg;
+                this.frameX = 0; this.frameTimer = 0; // Reset animasi saat ganti aksi
+            }
+        }
+        // ---------------------------------
+
+        // --- KHUSUS SLIME: pilih sprite sheet sesuai aksi (gerak vs menembak) ---
+        // Jika sprite menembak belum diupload/dimuat, otomatis fallback ke sprite gerak.
+        if (this.isSlime) {
+            const shouldShowShoot = (this.state === 'ATTACK') && imgLoadedOk(this.shootImgRaw);
+            if (shouldShowShoot !== this.isAttackingAnim) {
+                this.isAttackingAnim = shouldShowShoot;
+                this.img = shouldShowShoot ? this.shootImgRaw : this.moveImg;
+                this.frameX = 0; this.frameTimer = 0;
+                // Jumlah frame dihitung otomatis dari lebar asli gambar (tiap sprite sheet bisa beda jumlah frame)
+                this.maxFrame = Math.max(1, Math.round(this.img.naturalWidth / this.spriteWidth)) || 8;
+            }
+        }
+        // ---------------------------------
+
+        if (this.flashTime > 0) this.flashTime -= dt;
+        if (this.attackCooldown > 0) this.attackCooldown -= dt;
+        if (this.slowTimer > 0) this.slowTimer -= dt;
+        if (this.wetTimer > 0) this.wetTimer -= dt;
+
+        if (this.burnTimer > 0) {
+            this.burnTimer -= dt; this.burnTick -= dt;
+            if (this.burnTick <= 0) {
+                this.hp -= this.burnDamage; spawnText(this.burnDamage.toString(), this.x, this.y - 10, "#f97316", 14);
+                createParticles(this.x, this.y, "#f97316", 3); this.burnTick = 1000;
+                if (this.hp <= 0) { this.die(); return; }
+            }
+        }
+
+        if (this.freezeTimer > 0) { this.freezeTimer -= dt; return; }
+
+        if (this.kbTimer > 0) {
+            this.kbTimer -= dt;
+            let moveX = this.kbX * (dt / 1000); let moveY = this.kbY * (dt / 1000);
+            if (!checkWallCollision(this.x + moveX, this.y, this.radius)) this.x += moveX;
+            if (!checkWallCollision(this.x, this.y + moveY, this.radius)) this.y += moveY;
+            return;
+        }
+
+        const distToPlayer = Math.hypot(player.x - this.x, player.y - this.y);
+        const canSeePlayer = distToPlayer < this.detectRadius && hasLineOfSight(this.x, this.y, player.x, player.y);
+
+        if (this.dataRef.canFlee && (this.hp / this.maxHp) <= 0.3 && this.state !== 'FLEE') { this.changeState('FLEE'); return; }
+        if (canSeePlayer && this.state !== 'ATTACK' && this.state !== 'FLEE') this.changeState('CHASE');
+
+        switch(this.state) {
+            case 'IDLE':
+                this.stateTimer -= dt;
+                if (this.stateTimer <= 0) {
+                    this.targetX = this.spawnX + (Math.random() * 200 - 100); this.targetY = this.spawnY + (Math.random() * 200 - 100);
+                    if (!checkWallCollision(this.targetX, this.targetY, this.radius)) this.changeState('PATROL');
+                    else this.stateTimer = 1000;
+                }
+                break;
+            case 'PATROL':
+                if (this.moveTo(this.targetX, this.targetY, dt, 0.5) <= 5) { this.changeState('IDLE'); this.stateTimer = 1500 + Math.random() * 2000; }
+                break;
+            case 'CHASE':
+                if (!canSeePlayer) { this.targetX = player.x; this.targetY = player.y; this.changeState('INVESTIGATE'); this.investigateTimer = 3000; } 
+                else if (distToPlayer <= this.attackRadius) this.changeState('ATTACK');
+                else this.moveTo(player.x, player.y, dt, 1.2);
+                break;
+            case 'ATTACK':
+                if (distToPlayer > this.attackRadius || !canSeePlayer) this.changeState('CHASE');
+                else if (this.attackCooldown <= 0) {
+                    if (this.attackType === 'ranged') {
+                        enemyProjectiles.push(new EnemyProjectile(this.x, this.y, player.x, player.y, this.dataRef.projSpeed, this.damage, this.dataRef.projColor));
+                        createParticles(this.x, this.y, this.dataRef.projColor, 6);
+                    } else { takeDamage(this.damage); this.x -= (player.x - this.x) * 0.2; this.y -= (player.y - this.y) * 0.2; }
+                    this.attackCooldown = this.attackCooldownMax;
+                }
+                break;
+            case 'INVESTIGATE':
+                if (this.moveTo(this.targetX, this.targetY, dt, 0.8) <= 5) { this.investigateTimer -= dt; if (this.investigateTimer <= 0) this.changeState('RETURN'); }
+                break;
+            case 'RETURN':
+                if (this.moveTo(this.spawnX, this.spawnY, dt, 0.8) <= 5) { this.changeState('IDLE'); this.stateTimer = 2000; }
+                break;
+            case 'FLEE':
+                this.fleeTimer -= dt;
+                if (this.fleeTimer <= 0) { this.findSafeSpot(); this.fleeTimer = 800; }
+                this.moveTo(this.fleeTargetX, this.fleeTargetY, dt, 1.4); 
+                if (distToPlayer > this.detectRadius * 1.5) this.changeState('IDLE');
+                break;
+        }
+    }
+
+    takeDamage(amount, type, sourceX = this.x, sourceY = this.y) {
+        let multiplier = 1, isWeak = false, isResist = false;
+
+        // Aturan Combo Efek
+        if (this.freezeTimer > 0) {
+            if (type.includes('fire')) {
+                multiplier *= 1.5; this.freezeTimer = 0; spawnText("THERMAL SHOCK!", this.x, this.y - 55, "#fca5a5", 16);
+            } else { multiplier *= 1.5; spawnText("DEF DOWN!", this.x, this.y - 55, "#e0f2fe", 14); }
+        }
+
+        if (type.includes('lightning') && this.wetTimer > 0) { 
+            multiplier *= 1.5; spawnText("ELECTRO-CHARGED!", this.x, this.y - 45, "#fde047", 14); 
+            let aoeDamage = Math.floor(amount * 0.5);
+            let chainTargets = enemies.filter(e => e.id !== this.id && e.wetTimer > 0 && Math.hypot(this.x - e.x, this.y - e.y) < 200);
+            for (let e of chainTargets) {
+                if (e.hp > 0) { e.hp -= aoeDamage; e.flashTime = 100; spawnText("CHAIN ZAP!", e.x, e.y - 20, "#fde047", 12); createParticles(e.x, e.y, "#fde047", 5); if (e.hp <= 0) e.die(); }
+            }
+        }
+
+        if (this.dataRef.weak.includes(type) || (type.includes('_') && this.dataRef.weak.some(w => type.includes(w)))) { multiplier *= 1.5; isWeak = true; spawnText("Kelemahan!", this.x, this.y - 30, "#fca5a5", 12); }
+        if (this.dataRef.resist.includes(type)) { multiplier *= 0.5; isResist = true; spawnText("Resist", this.x, this.y - 30, "#94a3b8", 12); }
+
+        const finalDmg = Math.floor(amount * multiplier);
+        this.hp -= finalDmg; this.flashTime = 100;
+
+        if (type.includes('fire')) { this.burnTimer = 3000; this.burnDamage = Math.max(1, Math.floor(finalDmg * 0.2)); this.burnTick = 1000; }
+        if (type.includes('wind')) { let angle = Math.atan2(this.y - sourceY, this.x - sourceX); this.kbX = Math.cos(angle) * 300; this.kbY = Math.sin(angle) * 300; this.kbTimer = 150; }
+        if (type.includes('water')) {
+            if (this.freezeTimer > 0) { this.freezeTimer = Math.max(this.freezeTimer, 4000); spawnText("FREEZE EXTENDED!", this.x, this.y - 55, "#7dd3fc", 14); } 
+            else if (this.slowTimer > 0) { this.freezeTimer = 4000; this.slowTimer = 0; spawnText("COMBO: FREEZE!", this.x, this.y - 55, "#38bdf8", 16); } 
+            else { this.wetTimer = 5000; spawnText("WET", this.x, this.y - 40, "#60a5fa", 12); }
+        }
+        
+        if (this.state !== 'FLEE') this.changeState('CHASE');
+        if (finalDmg >= 99999) spawnText("INSTAKILL!", this.x, this.y - 15, "#a855f7", 20);
+        else spawnText(finalDmg.toString(), this.x, this.y - 15, isWeak ? "#ef4444" : "#fff");
+        if (this.hp <= 0) this.die();
+    }
+
+    die() {
+        createParticles(this.x, this.y, this.color, 15);
+        player.exp += this.dataRef.drop.exp;
+        const goldDrop = Math.floor(Math.random() * (this.dataRef.drop.gold[1] - this.dataRef.drop.gold[0])) + this.dataRef.drop.gold[0];
+        player.gold += goldDrop;
+        spawnText(`+${goldDrop} G`, this.x, this.y, "#eab308");
+        enemies = enemies.filter(e => e.id !== this.id);
+        updateUI();
+    }
+}
+
+class EnemyProjectile {
+    constructor(x, y, targetX, targetY, speed, damage, color, radius = 6) {
+        this.x = x; this.y = y; this.damage = damage;
+        const angle = Math.atan2(targetY - y, targetX - x);
+        this.vx = Math.cos(angle) * speed * 100; this.vy = Math.sin(angle) * speed * 100;
+        this.radius = radius; this.color = color; this.distance = 0; this.maxDistance = 500;
+    }
+    draw() { ctx.beginPath(); ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2); ctx.fillStyle = this.color; ctx.fill(); }
+    update(dt) {
+        const moveX = this.vx * (dt / 1000); const moveY = this.vy * (dt / 1000);
+        this.x += moveX; this.y += moveY; this.distance += Math.sqrt(moveX*moveX + moveY*moveY);
+        if (checkWallCollision(this.x, this.y, this.radius)) return false; 
+        const dist = Math.hypot(this.x - player.x, this.y - player.y);
+        if (dist < this.radius + player.radius) { takeDamage(this.damage); return false; }
+        return this.distance < this.maxDistance;
+    }
+}
+
+class Projectile {
+    constructor(x, y, targetX, targetY, skillData) {
+        this.x = x; this.y = y; this.skillData = skillData;
+        const angle = Math.atan2(targetY - y, targetX - x);
+        this.vx = Math.cos(angle) * skillData.speed * 100;
+        this.vy = Math.sin(angle) * skillData.speed * 100;
+        this.radius = skillData.startRadius || skillData.radius || 8; 
+        this.growthRate = skillData.growthRate || 0;
+        this.color = skillData.color;
+        this.distance = 0; 
+        this.maxDistance = skillData.maxDistance || 600; 
+        this.pierced = [];
+    }
+
+    draw() {
+        ctx.beginPath(); ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+        ctx.fillStyle = this.color; ctx.shadowBlur = 10; ctx.shadowColor = this.color; ctx.fill(); ctx.shadowBlur = 0;
+    }
+
+    update(dt) {
+        const moveX = this.vx * (dt / 1000); const moveY = this.vy * (dt / 1000);
+        this.x += moveX; this.y += moveY;
+        this.distance += Math.sqrt(moveX*moveX + moveY*moveY);
+        this.radius += this.growthRate * (dt / 1000); 
+
+        createParticles(this.x, this.y, this.color, 1, 2, 0.5);
+
+        if (checkWallCollision(this.x, this.y, this.radius)) { createParticles(this.x, this.y, this.color, 5); return false; }
+
+        for (let enemy of enemies) {
+            const dist = Math.hypot(this.x - enemy.x, this.y - enemy.y);
+            if (dist < this.radius + enemy.radius) {
+                if (!this.skillData.pierce || !this.pierced.includes(enemy.id)) {
+                    const baseDmg = this.skillData.baseDmg;
+                    const statScale = this.skillData.type === 'physical' ? player.stats.str : player.stats.int;
+                    let skillLvl = player.learnedSkills[this.skillData.id]?.level || 1;
+                    if (this.skillData.id === "stone_throw") skillLvl = player.level;
+                    const totalDmg = (baseDmg + statScale) * (1 + (skillLvl * 0.1));
+                    
+                    enemy.takeDamage(totalDmg, this.skillData.type, this.x, this.y);
+
+                    if (this.skillData.freezeDuration) { enemy.freezeTimer = this.skillData.freezeDuration; spawnText("FROZEN", enemy.x, enemy.y - 40, "#7dd3fc", 14); }
+                    if (this.skillData.slowDuration) {
+                        if (enemy.wetTimer > 0) { enemy.freezeTimer = 4000; enemy.wetTimer = 0; spawnText("COMBO: FREEZE!", enemy.x, enemy.y - 55, "#38bdf8", 16); } 
+                        else { enemy.slowTimer = this.skillData.slowDuration; spawnText("SLOW", enemy.x, enemy.y - 40, "#bae6fd", 14); }
+                    }
+
+                    if (this.skillData.pierce) this.pierced.push(enemy.id);
+                    else { createParticles(this.x, this.y, this.color, 5); return false; }
+                }
+            }
+        }
+        return this.distance < this.maxDistance;
+    }
+}
+
+class Particle {
+    constructor(x, y, color, size, life) {
+        this.x = x; this.y = y; this.color = color;
+        this.size = size || Math.random() * 3 + 1;
+        this.life = life || 1.0; this.maxLife = this.life;
+        const angle = Math.random() * Math.PI * 2;
+        const speed = Math.random() * 50 + 10;
+        this.vx = Math.cos(angle) * speed; this.vy = Math.sin(angle) * speed;
+    }
+    update(dt) { this.x += this.vx * (dt / 1000); this.y += this.vy * (dt / 1000); this.life -= (dt / 1000); return this.life > 0; }
+    draw() { ctx.globalAlpha = Math.max(0, this.life / this.maxLife); ctx.fillStyle = this.color; ctx.beginPath(); ctx.arc(this.x, this.y, this.size, 0, Math.PI*2); ctx.fill(); ctx.globalAlpha = 1.0; }
+}
+
+function spawnChests() {
+    const numChests = Math.floor(Math.random() * 3) + 3; 
+    for (let i = 0; i < numChests; i++) {
+        let valid = false; let r, c; let tries = 0;
+        while (!valid && tries < 100) {
+            r = Math.floor(Math.random() * mapHeight); c = Math.floor(Math.random() * mapWidth);
+            if (mapGrid[r][c] === 0) valid = true; tries++;
+        }
+        if (valid) chests.push(new Chest((c * TILE_SIZE) + (TILE_SIZE/2), (r * TILE_SIZE) + (TILE_SIZE/2), Math.random() < 0.7 ? 'common' : 'rare'));
+    }
+}
+
+function _initGameCore() {
+    if (Object.keys(player.learnedSkills).length === 0) {
+        player.learnedSkills["stone_throw"] = { level: 1, exp: 0 };
+        player.learnedSkills["spark_bolt"] = { level: 1, exp: 0 };
+        player.learnedSkills["wind_gust"] = { level: 1, exp: 0 };
+        player.learnedSkills["ice_breath"] = { level: 1, exp: 0 };
+        player.learnedSkills["water_bullet"] = { level: 1, exp: 0 };
+    }
+    updateSkillHotbar(); updateUI();
+    chests = []; spawnChests();
+    for(let i=0; i<8; i++) spawnEnemy();
+    requestAnimationFrame(gameLoop);
+}
+
+function spawnEnemy() {
+    if(enemies.length > 12) return;
+    const types = ["slime_green", "slime_red", "slime_blue", "goblin"];
+    const type = types[Math.floor(Math.random() * types.length)];
+    let valid = false; let r, c;
+    while(!valid) {
+        r = Math.floor(Math.random() * mapHeight); c = Math.floor(Math.random() * mapWidth);
+        if(mapGrid[r][c] === 0) valid = true;
+    }
+    enemies.push(new Enemy(type, (c * TILE_SIZE) + (TILE_SIZE/2), (r * TILE_SIZE) + (TILE_SIZE/2)));
+}
+
+function useSkill(index, targetX, targetY) {
+    const skillId = player.activeSkills[index]; if (!skillId) return;
+    const skillData = GAME_DATA.skills[skillId]; const skillInfo = player.learnedSkills[skillId];
+    if (!skillInfo) return;
+    
+    const now = Date.now();
+    if (now - (skillInfo.lastCastTime || 0) < skillData.cd) return; 
+
+    const mpCost = skillData.cost !== undefined ? skillData.cost : 5;
+    if (player.stats.mp < mpCost) { spawnText("Mana Tidak Cukup", player.x, player.y - 20, "#3b82f6"); return; }
+    player.stats.mp -= mpCost; skillInfo.lastCastTime = now; updateUI();
+
+    projectiles.push(new Projectile(player.x, player.y, targetX, targetY, skillData));
+}
+
+function takeDamage(amount) {
+    player.stats.hp -= amount; createParticles(player.x, player.y, "red", 10); updateUI();
+    if (player.stats.hp <= 0) {
+        player.stats.hp = player.stats.maxHp; player.x = 1.5 * TILE_SIZE; player.y = 1.5 * TILE_SIZE;
+        enemies = []; enemyProjectiles = []; dungeonCompleted = false; chests = []; spawnChests();
+    }
+}
+
+const playerEntity = new PlayerEntity();
+
+function updateUI() {
+    document.getElementById('hp-text').innerText = `${Math.floor(player.stats.hp)}/${player.stats.maxHp}`;
+    document.getElementById('hp-bar').style.width = `${(player.stats.hp / player.stats.maxHp) * 100}%`;
+    document.getElementById('mana-text').innerText = `${Math.floor(player.stats.mp)}/${player.stats.maxMp}`;
+    document.getElementById('mana-bar').style.width = `${(player.stats.mp / player.stats.maxMp) * 100}%`;
+    document.getElementById('level-text').innerText = player.level;
+    document.getElementById('gold-text').innerText = `🪙 ${player.gold}`;
+}
+
+function updateSkillHotbar() {
+    const hotbar = document.getElementById('hotbar'); hotbar.innerHTML = '';
+    for (let i = 0; i < 5; i++) {
+        const skillId = player.activeSkills[i]; const div = document.createElement('div');
+        div.className = `skill-slot ${i === player.selectedSkillIndex ? 'active' : ''}`;
+        if (skillId) {
+            const data = GAME_DATA.skills[skillId]; div.style.background = `linear-gradient(45deg, #111, ${data.color}44)`;
+            div.innerHTML = `<span class="key-bind">${i+1}</span><div style="font-size:24px; color:${data.color}">❂</div>`;
+        } else { div.innerHTML = `<span class="key-bind">${i+1}</span>`; }
+        hotbar.appendChild(div);
+    }
+    // Mobile: rebuild tombol skill mobile juga (hanya jika mobile controls aktif)
+    if (isTouchDevice && isTouchDevice()) buildMobileSkillButtons();
+}
+
+function toggleMenu() { isPaused = !isPaused; document.getElementById('main-menu').style.display = isPaused ? 'flex' : 'none'; if(!isPaused) { lastTime = performance.now(); requestAnimationFrame(gameLoop); } }
+function switchMenu(tabId) { document.querySelectorAll('.menu-tab').forEach(el => el.classList.remove('active')); document.querySelectorAll('.menu-content').forEach(el => el.classList.remove('active')); event.target.classList.add('active'); document.getElementById(tabId).classList.add('active'); }
+function createParticles(x, y, color, amount, sizeMod=1, lifeMod=1) { for(let i=0; i<amount; i++) particles.push(new Particle(x, y, color, (Math.random()*3+1)*sizeMod, (Math.random()*0.5+0.2)*lifeMod)); }
+function spawnText(text, x, y, color="#fff", size=16) { texts.push({ text, x, y, color, size, life: 1.0 }); }
+function showToast(msg) { const t = document.getElementById('toast'); t.innerText = msg; t.style.display = 'block'; setTimeout(() => t.style.display = 'none', 3000); }
+
+window.addEventListener('keydown', e => { keys[e.key] = true; if (e.key >= '1' && e.key <= '5') { player.selectedSkillIndex = parseInt(e.key) - 1; updateSkillHotbar(); } if (e.key === 'Escape' || e.key.toLowerCase() === 'i') toggleMenu(); });
+window.addEventListener('keyup', e => keys[e.key] = false);
+window.addEventListener('mousemove', e => { const rect = canvas.getBoundingClientRect(); const scaleX = canvas.width / rect.width; const scaleY = canvas.height / rect.height; mouse.screenX = (e.clientX - rect.left) * scaleX; mouse.screenY = (e.clientY - rect.top) * scaleY; });
+canvas.addEventListener('mousedown', e => { mouse.isDown = true; }); window.addEventListener('mouseup', e => { mouse.isDown = false; });
+
+setInterval(() => { if(!isPaused && !dungeonCompleted) spawnEnemy(); }, 4000);
+setInterval(() => { if(!isPaused && player.stats.mp < player.stats.maxMp) { player.stats.mp = Math.min(player.stats.maxMp, player.stats.mp + 2); updateUI(); } }, 1000);
+
+function gameLoop(timestamp) {
+    if (isPaused) return;
+    const dt = timestamp - lastTime; lastTime = timestamp;
+
+    camera.x = Math.max(0, Math.min(player.x - canvas.width / 2, (mapWidth * TILE_SIZE) - canvas.width));
+    camera.y = Math.max(0, Math.min(player.y - canvas.height / 2, (mapHeight * TILE_SIZE) - canvas.height));
+    // Jika right analog sedang aktif (mobile), jangan timpa mouse.worldX/Y karena sudah di-set oleh applyRightAnalog
+    if (!analog.right.active) {
+        mouse.worldX = mouse.screenX + camera.x;
+        mouse.worldY = mouse.screenY + camera.y;
+    } else {
+        // Perbarui aim berdasarkan posisi player yang baru (analog direction tetap, tapi player bergerak)
+        mouse.worldX = player.x + analog.right.dx * 200;
+        mouse.worldY = player.y + analog.right.dy * 200;
+    }
+
+    ctx.fillStyle = "#000"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.save(); ctx.translate(-camera.x, -camera.y);
+
+    for(let r=0; r<mapHeight; r++) {
+        for(let c=0; c<mapWidth; c++) {
+            let tileX = c * TILE_SIZE; let tileY = r * TILE_SIZE;
+            if(tileX + TILE_SIZE < camera.x || tileX > camera.x + canvas.width || tileY + TILE_SIZE < camera.y || tileY > camera.y + canvas.height) continue;
+            if(mapGrid[r][c] === 1) { ctx.fillStyle = "#334155"; ctx.fillRect(tileX, tileY, TILE_SIZE, TILE_SIZE); ctx.strokeStyle = "#1e293b"; ctx.strokeRect(tileX, tileY, TILE_SIZE, TILE_SIZE); } 
+            else { ctx.fillStyle = ((r+c)%2 === 0) ? "#111827" : "#1f2937"; ctx.fillRect(tileX, tileY, TILE_SIZE, TILE_SIZE); }
+        }
+    }
+
+    for (let chest of chests) { chest.draw(); if (!chest.opened && Math.hypot(player.x - chest.x, player.y - chest.y) < player.radius + chest.radius + 5) chest.open(); }
+
+    playerEntity.update(dt); playerEntity.draw();
+    if (mouse.isDown) useSkill(player.selectedSkillIndex, mouse.worldX, mouse.worldY);
+
+    projectiles = projectiles.filter(p => { const alive = p.update(dt); if(alive) p.draw(); return alive; });
+    enemyProjectiles = enemyProjectiles.filter(ep => { const alive = ep.update(dt); if(alive) ep.draw(); return alive; });
+    particles = particles.filter(p => { const alive = p.update(dt); if(alive) p.draw(); return alive; });
+    for(let enemy of enemies) { enemy.update(dt); enemy.draw(); }
+
+    texts = texts.filter(t => {
+        t.y -= 20 * (dt/1000); t.life -= dt/1000;
+        ctx.globalAlpha = Math.max(0, t.life); ctx.fillStyle = t.color;
+        ctx.font = `bold ${t.size}px Rajdhani`; ctx.textAlign = "center";
+        ctx.fillText(t.text, t.x, t.y); ctx.globalAlpha = 1.0; return t.life > 0;
+    });
+
+    ctx.restore(); requestAnimationFrame(gameLoop);
+}
+
+/* ==========================================================================
+   MOBILE CONTROLS
+   ========================================================================== */
+
+const isTouchDevice = () => navigator.maxTouchPoints > 0 || 'ontouchstart' in window;
+
+// ── Canvas scaling (desktop: 1024×576; mobile: fit viewport landscape) ──
+function resizeCanvas() {
+    const container = document.getElementById('game-container');
+    if (!isTouchDevice() && window.innerWidth >= 1100) {
+        container.style.width = '1024px';
+        container.style.height = '576px';
+        return;
+    }
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const scale = Math.min(vw / 1024, vh / 576);
+    container.style.width  = (1024 * scale) + 'px';
+    container.style.height = (576  * scale) + 'px';
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+// ── Orientation lock (landscape) ──
+function tryLockLandscape() {
+    if (screen.orientation && screen.orientation.lock) {
+        screen.orientation.lock('landscape').catch(() => {});
+    }
+}
+
+// ── Analog state ──
+const analog = {
+    left:  { active: false, id: null, startX: 0, startY: 0, dx: 0, dy: 0 },
+    right: { active: false, id: null, startX: 0, startY: 0, dx: 0, dy: 0, shooting: false }
+};
+const ANALOG_RADIUS = 70;   // piksel radius max knob dari center
+const DEAD_ZONE     = 0.15; // zona mati 15% tengah
+
+function getZoneRect(id) {
+    return document.getElementById(id).getBoundingClientRect();
+}
+
+function updateKnobPosition(knobEl, dx, dy, r) {
+    const dist = Math.min(Math.sqrt(dx*dx + dy*dy), r);
+    const angle = Math.atan2(dy, dx);
+    const kx = Math.cos(angle) * dist;
+    const ky = Math.sin(angle) * dist;
+    knobEl.style.transform = `translate(calc(-50% + ${kx}px), calc(-50% + ${ky}px))`;
+}
+
+function resetKnob(knobEl) {
+    knobEl.style.transform = 'translate(-50%, -50%)';
+}
+
+// Map analog left → virtual keys
+function applyLeftAnalog(dx, dy) {
+    const mag = Math.sqrt(dx*dx + dy*dy);
+    keys['ArrowUp'] = keys['w'] = false;
+    keys['ArrowDown'] = keys['s'] = false;
+    keys['ArrowLeft'] = keys['a'] = false;
+    keys['ArrowRight'] = keys['d'] = false;
+    if (mag < DEAD_ZONE) return;
+    const angle = Math.atan2(dy, dx);
+    // 8-directional treshold: 22.5° each sector
+    const deg = (angle * 180 / Math.PI + 360) % 360;
+    if (deg < 22.5 || deg >= 337.5) keys['ArrowRight'] = keys['d'] = true;
+    else if (deg < 67.5)  { keys['ArrowRight'] = keys['d'] = true;  keys['ArrowDown']  = keys['s'] = true; }
+    else if (deg < 112.5) keys['ArrowDown']  = keys['s'] = true;
+    else if (deg < 157.5) { keys['ArrowLeft']  = keys['a'] = true;  keys['ArrowDown']  = keys['s'] = true; }
+    else if (deg < 202.5) keys['ArrowLeft']  = keys['a'] = true;
+    else if (deg < 247.5) { keys['ArrowLeft']  = keys['a'] = true;  keys['ArrowUp']    = keys['w'] = true; }
+    else if (deg < 292.5) keys['ArrowUp']    = keys['w'] = true;
+    else if (deg < 337.5) { keys['ArrowRight'] = keys['d'] = true;  keys['ArrowUp']    = keys['w'] = true; }
+}
+
+// Map analog right → mouse aim + shoot
+function applyRightAnalog(dx, dy) {
+    const mag = Math.sqrt(dx*dx + dy*dy);
+    const rZone = document.getElementById('right-zone');
+    if (mag < DEAD_ZONE) {
+        mouse.isDown = false;
+        analog.right.shooting = false;
+        rZone.classList.remove('shooting');
+        return;
+    }
+    // Terjemahkan arah analog ke world-space aiming
+    const REACH = 200; // jarak virtual bidik dari player
+    mouse.worldX = player.x + dx * REACH;
+    mouse.worldY = player.y + dy * REACH;
+    // Update screenX/Y supaya atan2 drawing ikut
+    mouse.screenX = mouse.worldX - camera.x;
+    mouse.screenY = mouse.worldY - camera.y;
+    mouse.isDown = true;
+    analog.right.shooting = true;
+    rZone.classList.add('shooting');
+}
+
+// ── Touch handler ──
+function onTouchStart(e) {
+    e.preventDefault();
+    tryLockLandscape();
+    const lRect = getZoneRect('left-zone');
+    const rRect = getZoneRect('right-zone');
+
+    for (const t of e.changedTouches) {
+        const tx = t.clientX, ty = t.clientY;
+
+        if (!analog.left.active && tx >= lRect.left && tx <= lRect.right && ty >= lRect.top && ty <= lRect.bottom) {
+            analog.left.active = true;
+            analog.left.id = t.identifier;
+            analog.left.startX = lRect.left + lRect.width  / 2;
+            analog.left.startY = lRect.top  + lRect.height / 2;
+        } else if (!analog.right.active && tx >= rRect.left && tx <= rRect.right && ty >= rRect.top && ty <= rRect.bottom) {
+            analog.right.active = true;
+            analog.right.id = t.identifier;
+            analog.right.startX = rRect.left + rRect.width  / 2;
+            analog.right.startY = rRect.top  + rRect.height / 2;
+        }
+    }
+}
+
+function onTouchMove(e) {
+    e.preventDefault();
+    for (const t of e.changedTouches) {
+        if (analog.left.active && t.identifier === analog.left.id) {
+            const rawDx = t.clientX - analog.left.startX;
+            const rawDy = t.clientY - analog.left.startY;
+            const mag = Math.sqrt(rawDx*rawDx + rawDy*rawDy) || 1;
+            const normDx = rawDx / Math.max(mag, ANALOG_RADIUS);
+            const normDy = rawDy / Math.max(mag, ANALOG_RADIUS);
+            analog.left.dx = normDx; analog.left.dy = normDy;
+            updateKnobPosition(document.getElementById('left-knob'), rawDx, rawDy, ANALOG_RADIUS);
+            applyLeftAnalog(normDx, normDy);
+        }
+        if (analog.right.active && t.identifier === analog.right.id) {
+            const rawDx = t.clientX - analog.right.startX;
+            const rawDy = t.clientY - analog.right.startY;
+            const mag = Math.sqrt(rawDx*rawDx + rawDy*rawDy) || 1;
+            const normDx = rawDx / Math.max(mag, ANALOG_RADIUS);
+            const normDy = rawDy / Math.max(mag, ANALOG_RADIUS);
+            analog.right.dx = normDx; analog.right.dy = normDy;
+            updateKnobPosition(document.getElementById('right-knob'), rawDx, rawDy, ANALOG_RADIUS);
+            applyRightAnalog(normDx, normDy);
+        }
+    }
+}
+
+function onTouchEnd(e) {
+    e.preventDefault();
+    for (const t of e.changedTouches) {
+        if (analog.left.active && t.identifier === analog.left.id) {
+            analog.left.active = false; analog.left.id = null;
+            analog.left.dx = 0; analog.left.dy = 0;
+            resetKnob(document.getElementById('left-knob'));
+            applyLeftAnalog(0, 0);
+        }
+        if (analog.right.active && t.identifier === analog.right.id) {
+            analog.right.active = false; analog.right.id = null;
+            analog.right.dx = 0; analog.right.dy = 0;
+            resetKnob(document.getElementById('right-knob'));
+            applyRightAnalog(0, 0);
+        }
+    }
+}
+
+// ── Mobile skill buttons ──
+function buildMobileSkillButtons() {
+    const container = document.getElementById('skill-buttons');
+    container.innerHTML = '';
+    player.skills.forEach((skillId, i) => {
+        if (!skillId) return;
+        const data = GAME_DATA.skills[skillId];
+        if (!data) return;
+        const btn = document.createElement('div');
+        btn.className = 'm-skill-btn' + (i === player.selectedSkillIndex ? ' active-skill' : '');
+        btn.dataset.index = i;
+        const icons = { fire:'🔥', wind:'💨', water:'💧', fire_wind:'🌪️' };
+        const icon = icons[data.type] || '✨';
+        btn.innerHTML = `<span class="sk-icon">${icon}</span><span>${i+1}</span>`;
+        btn.addEventListener('touchstart', (e) => {
+            e.stopPropagation();
+            player.selectedSkillIndex = i;
+            document.querySelectorAll('.m-skill-btn').forEach(b => b.classList.remove('active-skill'));
+            btn.classList.add('active-skill');
+            updateSkillHotbar();
+        });
+        container.appendChild(btn);
+    });
+}
+
+// ── Aktifkan kontrol mobile ──
+function initMobileControls() {
+    if (!isTouchDevice()) return;
+
+    document.body.classList.add('is-mobile');
+    document.getElementById('mobile-controls').classList.add('active');
+    document.getElementById('skill-buttons').classList.add('active');
+    document.getElementById('m-menu-btn').classList.add('active');
+
+    const mc = document.getElementById('mobile-controls');
+    mc.addEventListener('touchstart', onTouchStart, { passive: false });
+    mc.addEventListener('touchmove',  onTouchMove,  { passive: false });
+    mc.addEventListener('touchend',   onTouchEnd,   { passive: false });
+    mc.addEventListener('touchcancel',onTouchEnd,   { passive: false });
+
+    tryLockLandscape();
+    buildMobileSkillButtons();
+}
+
+// Panggil setelah game init
+function initGame() {
+    _initGameCore();
+    initMobileControls();
+}
+
+initGame();
+</script>
+</body>
+</html>
